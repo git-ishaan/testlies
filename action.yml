@@ -1,0 +1,58 @@
+name: testlies
+description: Mutation-test the lines a pull request changes and comment with how many breaks the tests caught.
+author: git-ishaan
+branding:
+  icon: check-square
+  color: red
+
+inputs:
+  base:
+    description: Commit or branch to compare against. Default is the pull request's base commit.
+    default: ""
+  min-honesty:
+    description: Fail the job when test honesty is below this percentage. Empty means never fail.
+    default: ""
+  max-mutants:
+    description: Mutant budget (default 150).
+    default: ""
+  allow-failing:
+    description: Regular expression for tests that may fail before mutation; they're left out of the score.
+    default: ""
+  comment:
+    description: "Keep one comment on the pull request up to date. Needs `pull-requests: write`."
+    default: "true"
+  github-token:
+    description: Token for the comment.
+    default: ${{ github.token }}
+
+outputs:
+  honesty:
+    description: Test honesty as a whole percentage (empty when nothing could be scored).
+    value: ${{ steps.testlies.outputs.honesty }}
+  survivors:
+    description: Number of mutants every related test passed.
+    value: ${{ steps.testlies.outputs.survivors }}
+  decorative:
+    description: Number of tests that caught nothing.
+    value: ${{ steps.testlies.outputs.decorative }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build testlies
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --no-audit --no-fund --loglevel=error
+
+    - name: Mutation-test the changes
+      id: testlies
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/action/run.mjs"
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_MIN_HONESTY: ${{ inputs.min-honesty }}
+        INPUT_MAX_MUTANTS: ${{ inputs.max-mutants }}
+        INPUT_ALLOW_FAILING: ${{ inputs.allow-failing }}
+        INPUT_COMMENT: ${{ inputs.comment }}
