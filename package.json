@@ -1,0 +1,34 @@
+{
+  "name": "testlies",
+  "version": "0.1.0",
+  "description": "Find out how many of your tests would still pass on broken code. Diff-scoped mutation testing for vitest and jest, with one honest score and a list of tests that check nothing.",
+  "keywords": ["mutation testing", "test quality", "vitest", "jest", "coding agents", "ai tests", "ci"],
+  "license": "MIT",
+  "author": "git-ishaan",
+  "type": "module",
+  "bin": { "testlies": "dist/src/bin.js" },
+  "exports": { ".": "./dist/src/index.js" },
+  "types": "./dist/src/index.d.ts",
+  "files": ["dist/src", "schema"],
+  "engines": { "node": ">=22.18" },
+  "repository": { "type": "git", "url": "git+https://github.com/git-ishaan/testlies.git" },
+  "homepage": "https://github.com/git-ishaan/testlies#readme",
+  "bugs": { "url": "https://github.com/git-ishaan/testlies/issues" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test --test-concurrency=1 \"dist/test/*.test.js\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "@babel/parser": "8.0.8"
+  },
+  "devDependencies": {
+    "@babel/types": "8.0.8",
+    "@types/node": "22.19.1",
+    "ajv": "8.20.0",
+    "jest": "30.5.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

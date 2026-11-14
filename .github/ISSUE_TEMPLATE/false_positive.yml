@@ -1,0 +1,18 @@
+name: Wrong result
+description: A test marked decorative that isn't, or a survivor no test could catch
+labels: [false-positive]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: The code and the test
+      description: The smallest snippet that reproduces it (remove anything private)
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What testlies said, and why it's wrong
+    validations:
+      required: true
