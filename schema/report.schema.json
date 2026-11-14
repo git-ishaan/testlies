@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/git-ishaan/testlies/blob/main/schema/report.schema.json",
+  "title": "testlies report",
+  "description": "Output of testlies --json: how many deliberately broken versions of the code the tests caught.",
+  "type": "object",
+  "required": ["version", "runner", "scope", "honesty", "counts", "decorative", "survivors", "mutants", "durationMs"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string" },
+    "runner": { "enum": ["vitest", "jest"] },
+    "scope": {
+      "type": "object",
+      "required": ["mode", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["diff", "all"] },
+        "base": { "type": "string", "description": "What the diff was taken against" },
+        "files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "honesty": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "caught / (caught + survived); timeouts count as caught; invalid and untested mutants are excluded; null when nothing could be scored" },
+    "counts": {
+      "type": "object",
+      "required": ["total", "caught", "survived", "timeout", "invalid", "noTests", "generated", "sampled"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "type": "integer", "minimum": 0, "description": "Mutants run" },
+        "caught": { "type": "integer", "minimum": 0 },
+        "survived": { "type": "integer", "minimum": 0 },
+        "timeout": { "type": "integer", "minimum": 0 },
+        "invalid": { "type": "integer", "minimum": 0 },
+        "noTests": { "type": "integer", "minimum": 0 },
+        "generated": { "type": "integer", "minimum": 0, "description": "Mutants found before sampling" },
+        "sampled": { "type": "boolean" }
+      }
+    },
+    "decorative": {
+      "type": "array",
+      "description": "Tests that ran against at least 3 mutants and caught none",
+      "items": {
+        "type": "object",
+        "required": ["test", "related", "caught"],
+        "additionalProperties": false,
+        "properties": { "test": { "type": "string" }, "related": { "type": "integer", "minimum": 0 }, "caught": { "const": 0 } }
+      }
+    },
+    "survivors": { "type": "array", "items": { "$ref": "#/$defs/mutant" } },
+    "mutants": { "type": "array", "items": { "$ref": "#/$defs/mutant" } },
+    "authorship": {
+      "type": "object",
+      "required": ["agentFiles", "humanFiles", "agent", "human"],
+      "additionalProperties": false,
+      "properties": {
+        "agentFiles": { "type": "array", "items": { "type": "string" }, "description": "Test files whose creating commit has a coding-agent trailer (likely, not certain)" },
+        "humanFiles": { "type": "array", "items": { "type": "string" } },
+        "agent": { "$ref": "#/$defs/group" },
+        "human": { "$ref": "#/$defs/group" }
+      }
+    },
+    "durationMs": { "type": "integer", "minimum": 0 }
+  },
+  "$defs": {
+    "group": {
+      "type": "object",
+      "required": ["caught", "total", "honesty"],
+      "additionalProperties": false,
+      "properties": { "caught": { "type": "integer" }, "total": { "type": "integer" }, "honesty": { "type": ["number", "null"] } }
+    },
+    "mutant": {
+      "type": "object",
+      "required": ["id", "file", "line", "operator", "start", "end", "replacement", "before", "after", "status", "ran", "caughtBy", "durationMs"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "operator": { "enum": ["boundary", "equality", "logical", "arithmetic", "boolean", "return", "conditional", "call-removal"] },
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "replacement": { "type": "string" },
+        "before": { "type": "string" },
+        "after": { "type": "string" },
+        "possiblyEquivalent": { "const": true, "description": "May behave exactly like the original, so no test could catch it" },
+        "status": { "enum": ["caught", "survived", "timeout", "invalid", "no-tests"] },
+        "ran": { "type": "array", "items": { "type": "string" }, "description": "Tests that ran against this mutant" },
+        "caughtBy": { "type": "array", "items": { "type": "string" }, "description": "Tests that failed because of it" },
+        "durationMs": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}
