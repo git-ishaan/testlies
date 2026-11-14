@@ -1,0 +1,6 @@
+{
+  "name": "jest-shop",
+  "private": true,
+  "scripts": { "test": "jest" },
+  "devDependencies": { "jest": "30.5.2" }
+}
