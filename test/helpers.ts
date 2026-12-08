@@ -61,7 +61,8 @@ export async function run(argv: string[], cwd: string, env: NodeJS.ProcessEnv = 
   const { main } = await import("../src/cli.js");
   let stdout = "";
   let stderr = "";
-  const code = await main(argv, { stdout: (s) => (stdout += `${s}\n`), stderr: (s) => (stderr += `${s}\n`), cwd, env, isTTY: false });
+  // Each run gets its own mutant cache unless a test passes one, so runs never share results or touch ~/.cache.
+  const code = await main(argv, { stdout: (s) => (stdout += `${s}\n`), stderr: (s) => (stderr += `${s}\n`), cwd, env: { TESTLIES_CACHE: tempDir("testlies-cache-"), ...env }, isTTY: false });
   return { code, stdout, stderr };
 }
 

@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
+import { MutantCache } from "./cache.js";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { detect, isSource, type Project } from "./detect.js";
 import { changedLines, listFiles, repoRoot } from "./git.js";
-import { type Mutant, type MutantResult, UserError } from "./model.js";
+import { type Mutant, type MutantResult, UserError, type WeakTest } from "./model.js";
 import { apply, mutantsFor, parses } from "./mutate.js";
 import { isLoadError, runRelated, type TestRun } from "./runner.js";
 import { createSandboxes, type Sandbox } from "./sandbox.js";
+import { weakTests } from "./weak.js";
 
 export interface EngineOptions {
   cwd: string;
@@ -18,6 +20,10 @@ export interface EngineOptions {
   runner?: "vitest" | "jest";
   /** Tests matching this pattern may fail before mutation; they're left out of the scoring. */
   allowFailing?: RegExp;
+  /** Run the baseline twice and leave tests that flip out of the score (default true). */
+  flakyGuard?: boolean;
+  /** Folder for the mutant result cache; no caching when omitted. */
+  cacheDir?: string;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -29,6 +35,8 @@ export interface EngineResult {
   generated: number;
   sampled: boolean;
   testFiles: string[];
+  flaky: string[];
+  weak: WeakTest[];
   durationMs: number;
 }
 
@@ -69,7 +77,7 @@ export async function runEngine(opts: EngineOptions): Promise<EngineResult> {
   }
   const max = opts.maxMutants ?? DEFAULT_MAX_MUTANTS;
   const chosen = sample(all, max);
-  const result: EngineResult = { project, root, scope, mutants: [], generated: all.length, sampled: chosen.length < all.length, testFiles: [], durationMs: 0 };
+  const result: EngineResult = { project, root, scope, mutants: [], generated: all.length, sampled: chosen.length < all.length, testFiles: [], flaky: [], weak: [], durationMs: 0 };
   if (chosen.length === 0) {
     result.durationMs = performance.now() - started;
     return result;
@@ -86,12 +94,17 @@ export async function runEngine(opts: EngineOptions): Promise<EngineResult> {
   };
   process.once("SIGINT", onInterrupt);
   try {
-    // Baseline: the related tests of each file must pass before anything is mutated.
+    // Baseline: the related tests of each file must pass before anything is mutated. With the flaky guard they
+    // run twice; a test that passes once and fails once is flaky, so it's left out rather than counted as a catch.
     const baselines = new Map<string, TestRun>();
+    const flaky = new Set<string>();
     await pool(files, boxes, async (file, box) => {
-      const run = await runRelated(project, box.dir, file, BASELINE_TIMEOUT);
-      baselines.set(file, run);
+      const first = await runRelated(project, box.dir, file, BASELINE_TIMEOUT);
+      if (opts.flakyGuard === false || first.timedOut) return void baselines.set(file, first);
+      const second = await runRelated(project, box.dir, file, BASELINE_TIMEOUT);
+      baselines.set(file, steady(first, second, flaky));
     });
+    result.flaky = [...flaky].sort();
     const broken: string[] = [];
     for (const [file, run] of baselines) {
       const failing = [...run.tests].filter(([t, s]) => s === "failed" && !opts.allowFailing?.test(t)).map(([t]) => t);
@@ -101,22 +114,53 @@ export async function runEngine(opts: EngineOptions): Promise<EngineResult> {
     if (broken.length > 0) {
       throw new BaselineError(`Your tests fail before mutation. Fix them first or use --allow-failing <pattern>.\n  ${[...new Set(broken)].slice(0, 10).join("\n  ")}`);
     }
-    result.testFiles = [...new Set([...baselines.values()].flatMap((r) => [...r.tests.keys()].map((t) => t.split(" › ")[0] as string)))].sort();
+    result.testFiles = [...new Set([...baselines.values()].flatMap((r) => [...r.tests.keys(), ...flaky].map((t) => t.split(" › ")[0] as string)))].sort();
+    const ranTests = new Set([...baselines.values()].flatMap((r) => [...r.tests.keys()]));
+    result.weak = weakTests(root, result.testFiles).filter((w) => ranTests.has(w.test));
+    const cache = opts.cacheDir ? new MutantCache(opts.cacheDir, root, project, listFiles(root)) : undefined;
 
     const originals = new Map(files.map((f) => [f, readFileSync(join(root, f), "utf8")]));
     let done = 0;
     const results = new Map<string, MutantResult>();
     await pool(chosen, boxes, async (m, box) => {
-      results.set(m.id, await runMutant(project, box, m, originals.get(m.file) as string, baselines.get(m.file) as TestRun, opts.allowFailing));
+      const original = originals.get(m.file) as string;
+      const baseline = baselines.get(m.file) as TestRun;
+      const key = cache?.key(m, original, related(baseline, opts.allowFailing));
+      const hit = key ? cache?.get(key) : undefined;
+      const r = hit ? { ...m, ...hit, cached: true as const } : await runMutant(project, box, m, original, baseline, opts.allowFailing);
+      if (key && !hit && (r.status === "caught" || r.status === "survived" || r.status === "invalid")) cache?.set(key, { status: r.status, ran: r.ran, caughtBy: r.caughtBy, durationMs: Math.round(r.durationMs) });
+      results.set(m.id, r);
       opts.onProgress?.(++done, chosen.length);
     });
     result.mutants = chosen.map((m) => results.get(m.id) as MutantResult);
+    cache?.save();
   } finally {
     process.off("SIGINT", onInterrupt);
     cleanup();
   }
   result.durationMs = performance.now() - started;
   return result;
+}
+
+/** Tests that passed in the baseline (both runs, with the flaky guard): the ones a mutant is checked against. */
+const related = (baseline: TestRun, allowFailing?: RegExp) => [...baseline.tests.keys()].filter((t) => baseline.tests.get(t) === "passed" && !allowFailing?.test(t));
+
+/**
+ * Two baseline runs merged: a test keeps its result only when both runs agree; one that flips (or appears in only
+ * one run) goes into `flaky`. A file that failed to load in only one run counts as flaky too; in both, it's broken.
+ */
+export function steady(a: TestRun, b: TestRun, flaky: Set<string>): TestRun {
+  const tests = new Map<string, "passed" | "failed">();
+  for (const t of new Set([...a.tests.keys(), ...b.tests.keys()])) {
+    const x = a.tests.get(t);
+    const y = b.tests.get(t);
+    if (x !== undefined && x === y) tests.set(t, x);
+    else flaky.add(t);
+  }
+  const inB = new Set(b.fileErrors.map((e) => e.file));
+  const fileErrors = a.fileErrors.filter((e) => inB.has(e.file));
+  for (const e of [...a.fileErrors, ...b.fileErrors]) if (!fileErrors.some((f) => f.file === e.file)) flaky.add(`${e.file} (failed to load in one of two runs)`);
+  return { tests, fileErrors, timedOut: a.timedOut || b.timedOut, durationMs: Math.max(a.durationMs, b.durationMs), output: b.output };
 }
 
 async function runMutant(project: Project, box: Sandbox, m: Mutant, original: string, baseline: TestRun, allowFailing?: RegExp): Promise<MutantResult> {

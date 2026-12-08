@@ -37,6 +37,15 @@ export interface MutantResult extends Mutant {
   /** Tests that failed: the ones that caught it. */
   caughtBy: string[];
   durationMs: number;
+  /** Reused from an earlier run: neither the mutated file nor the tests that ran changed since. */
+  cached?: true;
+}
+
+/** A test whose assertions can't catch a wrong value, found by reading its source. */
+export interface WeakTest {
+  test: string;
+  /** "no assertions", "only snapshot matches", "only checks that a value exists …", "only asserts on constants …". */
+  reason: string;
 }
 
 export interface DecorativeTest {
@@ -60,8 +69,12 @@ export interface Report {
   scope: { mode: "diff" | "all"; base?: string; files: string[] };
   /** caught / (caught + survived), timeouts count as caught; null when nothing could be scored. */
   honesty: number | null;
-  counts: { total: number; caught: number; survived: number; timeout: number; invalid: number; noTests: number; generated: number; sampled: boolean };
+  counts: { total: number; caught: number; survived: number; timeout: number; invalid: number; noTests: number; generated: number; sampled: boolean; cached: number };
   decorative: DecorativeTest[];
+  /** Tests that passed in one baseline run and failed in the other: left out of the score. */
+  flaky: string[];
+  /** Related tests with weak assertions: likely reasons mutants survive. */
+  weak: WeakTest[];
   survivors: MutantResult[];
   mutants: MutantResult[];
   authorship?: AuthorshipSplit;

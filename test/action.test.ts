@@ -65,7 +65,7 @@ describe("GitHub Action (A10)", () => {
     const outputs = join(dir, "outputs.txt");
     writeFileSync(event, JSON.stringify({ pull_request: { number: 9, base: { sha: base }, head: { sha: head } } }));
     writeFileSync(outputs, "");
-    const env = { ...process.env, GITHUB_STEP_SUMMARY: "", GITHUB_EVENT_PATH: event, GITHUB_WORKSPACE: repo.dir, GITHUB_REPOSITORY: "owner/shop", GITHUB_API_URL: gh.url, GITHUB_SERVER_URL: "https://github.com", GITHUB_RUN_ID: "1", GITHUB_TOKEN: "test-token", GITHUB_OUTPUT: outputs, ...extra };
+    const env = { ...process.env, GITHUB_STEP_SUMMARY: "", GITHUB_EVENT_PATH: event, GITHUB_WORKSPACE: repo.dir, GITHUB_REPOSITORY: "owner/shop", GITHUB_API_URL: gh.url, GITHUB_SERVER_URL: "https://github.com", GITHUB_RUN_ID: "1", GITHUB_TOKEN: "test-token", GITHUB_OUTPUT: outputs, TESTLIES_CACHE: join(dir, "cache"), ...extra };
     return new Promise((resolve) => {
       execFile(process.execPath, [ACTION], { env, cwd: repo.dir }, (err, stdout, stderr) => {
         resolve({ code: err ? ((err as { code?: number }).code ?? 1) : 0, stdout, stderr, outputs: readFileSync(outputs, "utf8") });

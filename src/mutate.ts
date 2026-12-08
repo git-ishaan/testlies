@@ -11,7 +11,7 @@ const LOGGING = /^(?:console|logger|log|debug)$/;
 /** TypeScript nodes that wrap a runtime expression; every other TS* node is type-level and never mutated. */
 const TS_EXPRESSION = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "TSInstantiationExpression", "TSEnumDeclaration", "TSEnumBody", "TSEnumMember", "TSParameterProperty", "TSExportAssignment"]);
 
-function parseSource(path: string, code: string) {
+export function parseSource(path: string, code: string) {
   const plugins: ParserPlugin[] = /\.[cm]?tsx?$/.test(path) ? (path.endsWith("x") ? ["typescript", "jsx"] : ["typescript"]) : ["jsx"];
   try {
     return parse(code, { sourceType: "unambiguous", plugins, allowReturnOutsideFunction: true, errorRecovery: false });

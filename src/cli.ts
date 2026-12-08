@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { defaultCacheDir } from "./cache.js";
 import { BaselineError, DEFAULT_MAX_MUTANTS, runEngine } from "./engine.js";
 import { UserError } from "./model.js";
 import { badge, card, fixPrompt, html, renderMarkdown, renderText } from "./report.js";
@@ -40,6 +41,10 @@ Checks
   --allow-failing <regex>  tests matching this may fail before mutation; they're left out of the score
   --runner <vitest|jest>   skip detection
   --workers <n>            parallel copies (default: CPU cores - 1, at most 8)
+  --no-flaky-guard         run the tests once before mutating instead of twice (faster; flaky tests then
+                           make the run fail or count as catches)
+  --no-cache               re-run every mutant instead of reusing unchanged results (cache: ~/.cache/testlies,
+                           TESTLIES_CACHE to move it)
   -h, --help / -v, --version
 
 Your working tree is never changed: mutants run in temporary copies. Exit codes: 0 done, 1 below
@@ -65,6 +70,8 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
         commits: { type: "string" },
         "max-mutants": { type: "string" },
         workers: { type: "string" },
+        "no-flaky-guard": { type: "boolean", default: false },
+        "no-cache": { type: "boolean", default: false },
         runner: { type: "string" },
         "allow-failing": { type: "string" },
         "min-honesty": { type: "string" },
@@ -123,6 +130,8 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       ...(workers !== undefined ? { workers } : {}),
       ...(v.runner ? { runner: v.runner as "vitest" | "jest" } : {}),
       ...(allowFailing ? { allowFailing } : {}),
+      flakyGuard: !v["no-flaky-guard"],
+      ...(v["no-cache"] ? {} : { cacheDir: defaultCacheDir(io.env) }),
       ...(progress ? { onProgress: (done: number, total: number) => io.stderr(`\x1b[2K\rtestlies: ${done}/${total} mutants`) } : {}),
     });
     if (progress && result.mutants.length > 0) io.stderr("\x1b[2K\r\x1b[1A");

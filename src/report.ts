@@ -33,6 +33,8 @@ export function renderText(r: Report, opts: TextOptions): string {
   if (r.counts.noTests) notes.push(`${r.counts.noTests} in files no test covers, not scored`);
   if (r.counts.timeout) notes.push(`${r.counts.timeout} timed out, counted as caught`);
   if (r.counts.sampled) notes.push(`sampled ${r.counts.total} of ${r.counts.generated} mutants (--max-mutants)`);
+  if (r.flaky.length) notes.push(`${r.flaky.length} flaky test${r.flaky.length === 1 ? "" : "s"} (passed once, failed once) left out of the score${opts.details ? "" : " (--details)"}`);
+  if (r.counts.cached) notes.push(`${r.counts.cached} of ${r.counts.total} results reused from the last run (--no-cache to re-run all)`);
   for (const n of notes) lines.push(dim(`  ${" ".repeat(14)} ${n}`));
 
   if (r.authorship && (r.authorship.agentFiles.length > 0 || opts.details)) {
@@ -48,13 +50,26 @@ export function renderText(r: Report, opts: TextOptions): string {
     if (shown.length < r.decorative.length) lines.push(dim(`    and ${r.decorative.length - shown.length} more (--details)`));
   }
 
+  if (r.weak.length > 0) {
+    lines.push("", bold("  Weak assertions") + dim(" (these tests can't catch a wrong value)"));
+    const shown = opts.details ? r.weak : r.weak.slice(0, 3);
+    const width = Math.min(60, Math.max(...shown.map((w) => `${testFile(w.test)} › "${testName(w.test)}"`.length)));
+    for (const w of shown) lines.push(`    ${`${testFile(w.test)} › "${testName(w.test)}"`.padEnd(width)}   ${w.reason}`);
+    if (shown.length < r.weak.length) lines.push(dim(`    and ${r.weak.length - shown.length} more (--details)`));
+  }
+
+  if (opts.details && r.flaky.length > 0) {
+    lines.push("", bold("  Flaky tests") + dim(" (passed in one baseline run, failed in the other; not scored)"));
+    for (const t of r.flaky) lines.push(`    ${t}`);
+  }
+
   if (r.survivors.length > 0) {
     lines.push("", bold(opts.details ? "  Survivors" : "  Worst survivors"));
     const shown = opts.details ? r.survivors : r.survivors.slice(0, 3);
     const where = (m: MutantResult) => `${m.file}:${m.line}`;
     const w1 = Math.max(...shown.map((m) => where(m).length));
     const w2 = Math.min(50, Math.max(...shown.map((m) => m.before.length)));
-    for (const m of shown) lines.push(`    ${where(m).padEnd(w1)}   ${clip(m.before, 50).padEnd(w2)}  ${arrow}  ${clip(m.after, 50)}   ${m.ran.length} test${m.ran.length === 1 ? "" : "s"} passed${m.possiblyEquivalent ? dim(" (possibly equivalent)") : ""}`);
+    for (const m of shown) lines.push(`    ${where(m).padEnd(w1)}   ${clip(m.before, 50).padEnd(w2)}  ${arrow}  ${clip(m.after, 50)}   ${m.ran.length} test${m.ran.length === 1 ? "" : "s"} passed${m.possiblyEquivalent ? dim(" (possibly equivalent)") : ""}${weakCause(r, m) ? dim(` (likely cause: ${weakCause(r, m)})`) : ""}`);
     if (shown.length < r.survivors.length) lines.push(dim(`    and ${r.survivors.length - shown.length} more (--details)`));
   }
 
@@ -79,9 +94,15 @@ export function renderMarkdown(r: Report): string {
     for (const d of r.decorative.slice(0, 10)) out.push(`| \`${code(d.test)}\` | ${d.related} |`);
     out.push("");
   }
+  if (r.weak.length > 0) {
+    out.push("**Weak assertions** (these tests can't catch a wrong value)", "", "| Test | Why |", "|---|---|");
+    for (const w of r.weak.slice(0, 10)) out.push(`| \`${code(w.test)}\` | ${w.reason} |`);
+    out.push("");
+  }
+  if (r.flaky.length > 0) out.push(`${r.flaky.length} flaky test${r.flaky.length === 1 ? "" : "s"} (passed once, failed once before mutation) left out of the score.`, "");
   if (r.survivors.length > 0) {
     out.push("**Survivors** (every related test passed)", "", "| Where | Original | Mutated | Tests passed |", "|---|---|---|---|");
-    for (const m of r.survivors.slice(0, 15)) out.push(`| \`${m.file}:${m.line}\` | \`${code(m.before)}\` | \`${code(m.after)}\` | ${m.ran.length} |`);
+    for (const m of r.survivors.slice(0, 15)) out.push(`| \`${m.file}:${m.line}\` | \`${code(m.before)}\` | \`${code(m.after)}\` | ${m.ran.length}${weakCause(r, m) ? ` (likely cause: ${weakCause(r, m)})` : ""} |`);
     if (r.survivors.length > 15) out.push(`| … | ${r.survivors.length - 15} more | | |`);
     out.push("");
   }
@@ -89,6 +110,14 @@ export function renderMarkdown(r: Report): string {
   return out.join("\n");
 }
 const code = (s: string) => s.replace(/`/g, "'").replace(/\|/g, "\\|");
+
+/** "a weak test" when a test that ran against this survivor has weak assertions, so it likely explains it. */
+function weakCause(r: Report, m: MutantResult): string | null {
+  const weak = new Set(r.weak.map((w) => w.test));
+  const n = m.ran.filter((t) => weak.has(t)).length;
+  if (n === 0) return null;
+  return n === m.ran.length ? "weak assertions" : `${n} of ${m.ran.length} tests have weak assertions`;
+}
 
 /** shields.io endpoint badge JSON: https://shields.io/badges/endpoint-badge */
 export function badge(r: Report): { schemaVersion: 1; label: string; message: string; color: string } {
@@ -139,6 +168,9 @@ code{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}.mut
 <p>${r.counts.caught + r.counts.timeout} of ${r.counts.caught + r.counts.timeout + r.counts.survived} mutants caught, ${r.counts.invalid} invalid, ${r.counts.noTests} without related tests. Runner: ${r.runner}. Scope: ${r.scope.mode === "diff" ? `changes since ${esc(r.scope.base ?? "")}` : "all source files"}.</p>
 <h2>Decorative tests</h2>
 ${r.decorative.length === 0 ? "<p class=muted>None.</p>" : `<table><thead><tr><th scope=col>Test</th><th scope=col>Related mutants</th><th scope=col>Caught</th></tr></thead><tbody>${r.decorative.map((d) => `<tr><td><code>${esc(d.test)}</code></td><td>${d.related}</td><td>0</td></tr>`).join("")}</tbody></table>`}
+<h2>Weak assertions</h2>
+${r.weak.length === 0 ? "<p class=muted>None found.</p>" : `<table><thead><tr><th scope=col>Test</th><th scope=col>Why</th></tr></thead><tbody>${r.weak.map((w) => `<tr><td><code>${esc(w.test)}</code></td><td>${esc(w.reason)}</td></tr>`).join("")}</tbody></table>`}
+${r.flaky.length === 0 ? "" : `<h2>Flaky tests</h2><p class=muted>Passed in one baseline run and failed in the other, so they're left out of the score.</p><ul>${r.flaky.map((t) => `<li><code>${esc(t)}</code></li>`).join("")}</ul>`}
 <details open><summary>Survivors (${r.survivors.length})</summary>
 <table><thead><tr><th scope=col>Where</th><th scope=col>Operator</th><th scope=col>Original</th><th scope=col>Mutated</th><th scope=col>Status</th><th scope=col>Tests ran</th></tr></thead><tbody>
 ${rows(r.survivors)}
@@ -168,6 +200,11 @@ export function fixPrompt(r: Report, root: string): string {
   if (r.decorative.length > 0) {
     out.push("## Decorative tests", "", "These tests ran against broken code and caught nothing. Give each a real assertion about the result:", "");
     for (const d of r.decorative) out.push(`- \`${d.test}\` (ran against ${d.related} mutants)`);
+    out.push("");
+  }
+  if (r.weak.length > 0) {
+    out.push("## Weak assertions", "", "These tests can't catch a wrong value. Replace the assertion with one about the exact result:", "");
+    for (const w of r.weak) out.push(`- \`${w.test}\`: ${w.reason}`);
     out.push("");
   }
   out.push("## Survivors", "");

@@ -4,7 +4,7 @@
   "title": "testlies report",
   "description": "Output of testlies --json: how many deliberately broken versions of the code the tests caught.",
   "type": "object",
-  "required": ["version", "runner", "scope", "honesty", "counts", "decorative", "survivors", "mutants", "durationMs"],
+  "required": ["version", "runner", "scope", "honesty", "counts", "decorative", "flaky", "weak", "survivors", "mutants", "durationMs"],
   "additionalProperties": false,
   "properties": {
     "version": { "type": "string" },
@@ -22,7 +22,7 @@
     "honesty": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "caught / (caught + survived); timeouts count as caught; invalid and untested mutants are excluded; null when nothing could be scored" },
     "counts": {
       "type": "object",
-      "required": ["total", "caught", "survived", "timeout", "invalid", "noTests", "generated", "sampled"],
+      "required": ["total", "caught", "survived", "timeout", "invalid", "noTests", "generated", "sampled", "cached"],
       "additionalProperties": false,
       "properties": {
         "total": { "type": "integer", "minimum": 0, "description": "Mutants run" },
@@ -32,7 +32,19 @@
         "invalid": { "type": "integer", "minimum": 0 },
         "noTests": { "type": "integer", "minimum": 0 },
         "generated": { "type": "integer", "minimum": 0, "description": "Mutants found before sampling" },
-        "sampled": { "type": "boolean" }
+        "sampled": { "type": "boolean" },
+        "cached": { "type": "integer", "minimum": 0, "description": "Mutants whose result was reused from an earlier run" }
+      }
+    },
+    "flaky": { "type": "array", "items": { "type": "string" }, "description": "Tests that passed in one baseline run and failed in the other; left out of the score" },
+    "weak": {
+      "type": "array",
+      "description": "Related tests whose assertions can't catch a wrong value: none, only snapshots, only existence checks, or only constants",
+      "items": {
+        "type": "object",
+        "required": ["test", "reason"],
+        "additionalProperties": false,
+        "properties": { "test": { "type": "string" }, "reason": { "type": "string" } }
       }
     },
     "decorative": {
@@ -85,7 +97,8 @@
         "status": { "enum": ["caught", "survived", "timeout", "invalid", "no-tests"] },
         "ran": { "type": "array", "items": { "type": "string" }, "description": "Tests that ran against this mutant" },
         "caughtBy": { "type": "array", "items": { "type": "string" }, "description": "Tests that failed because of it" },
-        "durationMs": { "type": "number", "minimum": 0 }
+        "durationMs": { "type": "number", "minimum": 0 },
+        "cached": { "const": true, "description": "Reused from an earlier run: the mutated file and the tests that ran are unchanged" }
       }
     }
   }

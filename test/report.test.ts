@@ -12,7 +12,7 @@ function mutant(status: MutantStatus, ran: string[] = [], caughtBy: string[] = [
 }
 
 function result(mutants: MutantResult[]): EngineResult {
-  return { project: { runner: "vitest", entry: "", major: 5, packageManager: "npm", typescript: true }, root: "/r", scope: { mode: "diff", base: "main (abc1234)", files: ["src/price.ts", "src/cart.ts"] }, mutants, generated: mutants.length, sampled: false, testFiles: [], durationMs: 1234 };
+  return { project: { runner: "vitest", entry: "", major: 5, packageManager: "npm", typescript: true }, root: "/r", scope: { mode: "diff", base: "main (abc1234)", files: ["src/price.ts", "src/cart.ts"] }, mutants, generated: mutants.length, sampled: false, testFiles: [], flaky: [], weak: [], durationMs: 1234 };
 }
 
 const T1 = "test/cart.test.ts › cart calculates total";
@@ -22,7 +22,7 @@ describe("scoring", () => {
   it("excludes invalid and untested mutants from honesty and counts them separately (A5)", () => {
     const r = buildReport(result([mutant("caught", [T2], [T2]), mutant("survived", [T1]), mutant("timeout", [T2]), mutant("invalid"), mutant("invalid"), mutant("no-tests")]), "1.0.0");
     assert.equal(r.honesty, 0.667); // (1 caught + 1 timeout) / 3 scored
-    assert.deepEqual(r.counts, { total: 6, caught: 1, survived: 1, timeout: 1, invalid: 2, noTests: 1, generated: 6, sampled: false });
+    assert.deepEqual(r.counts, { total: 6, caught: 1, survived: 1, timeout: 1, invalid: 2, noTests: 1, generated: 6, sampled: false, cached: 0 });
     assert.equal(r.survivors.length, 1);
   });
 
