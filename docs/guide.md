@@ -3,7 +3,7 @@
 ## 1. Install and requirements
 
 - Node.js 22.18 or newer, git, and a project that uses vitest or jest with its dependencies installed.
-- `npm install -g github:git-ishaan/testlies` (until the first npm release; then `npx testlies`).
+- `npm install -g testlies`, or run it once with `npx testlies`.
 
 ## 2. Quick start
 
@@ -36,6 +36,8 @@ testlies --fix-prompt   # write testlies-fix.md for your coding agent
 | `--allow-failing <regex>` | Tests matching this may fail before mutation; they're left out of the score | `--allow-failing "e2e\|flaky"` |
 | `--runner <vitest\|jest>` | Skip detection | `--runner jest` |
 | `--workers <n>` | Parallel copies (default: CPU cores minus one, at most 8) | `--workers 2` |
+| `--no-flaky-guard` | Run the related tests once before mutating instead of twice. Faster, but a flaky test then either stops the run or counts as a catch | `--no-flaky-guard` |
+| `--no-cache` | Re-run every mutant instead of reusing results from earlier runs | `--no-cache` |
 | `--plain` / `--no-color` | No color or block characters / no color (`NO_COLOR` works too) | |
 | `-h`, `--help` / `-v`, `--version` | | |
 
@@ -45,7 +47,10 @@ Exit codes: `0` done, `1` below `--min-honesty`, `2` usage error, no supported r
 
 - **Test honesty** = caught ÷ (caught + survived). Timeouts count as caught. **Invalid** mutants (the broken code no longer loads) and mutants in files **no test covers** are left out and listed separately, so they can't inflate or deflate the score.
 - **Decorative test:** ran against at least 3 mutants and caught none. Timeouts don't count toward the 3, since a hang is caught but not by any test in particular.
-- **Survivors** are sorted by how many tests ran and passed anyway: the more, the worse.
+- **Survivors** are sorted by how many tests ran and passed anyway: the more, the worse. "(likely cause: weak assertions)" means the tests that ran have weak assertions, listed under **Weak assertions**.
+- **Weak assertions:** read from the test files' source, for every test related to the mutated code. A test is weak when it has no assertions, or only snapshot matches, only existence checks (`toBeDefined`, `toBeTruthy`, `.not.toBeUndefined`, `.not.toBeNull`), or only assertions on constants (`expect(true).toBe(true)`). Helpers named like checks (`assert…`, `expect…`, `verify…`, `check…`) count as assertions. Tests with computed names (`test.each`, template literals with expressions) aren't checked.
+- **Flaky tests:** the related tests run twice on the unmutated code. A test that passes in one run and fails in the other is flaky: it's listed (`--details`, `flaky` in `--json`), left out of the score, and never counted as catching a mutant. A test that fails both times still stops the run, as before.
+- **Cache:** each mutant's result is stored under a key made of the mutated file's content and the mutation, the names of the tests that ran and the content of their files, the runner and its version, and `package.json`, lock files and runner, TypeScript and Babel config. A re-run reuses results whose key is unchanged and says how many. A change in another source file the tests import isn't part of the key: use `--no-cache` after such a change if you want everything re-run. Timeouts are never cached. The cache is in `~/.cache/testlies` (`TESTLIES_CACHE` to move it), at most 50,000 results per project.
 - **(possibly equivalent):** the mutant may behave exactly like the original, so no test could catch it. Example: `if (n < lo) return lo` versus `if (n <= lo) return lo`; when `n === lo`, both return the same value. These are still scored, but you can skip them, or add `// testlies-ignore-next-line` above the line.
 - **By author:** test files whose creating commit has a coding-agent trailer (`Co-Authored-By: Claude`, "Generated with Claude Code", Copilot, Codex, Devin, Aider and similar) are "likely agent-written", and honesty is shown for them and for the rest. It's a hint from commit messages, never a certainty.
 

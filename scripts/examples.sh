@@ -19,7 +19,8 @@ expect_exit() {
   fi
 }
 repo="$(mktemp -d)"
-trap 'rm -rf "$repo"' EXIT
+trap 'rm -rf "$repo" "$TESTLIES_CACHE"' EXIT
+export TESTLIES_CACHE="$(mktemp -d)"
 
 testlies --help > /dev/null
 testlies --version
@@ -43,6 +44,9 @@ testlies --all --markdown > /dev/null
 testlies --all --card --badge --html --fix-prompt
 test -s testlies-card.svg && test -s testlies-badge.json && test -s testlies-report.html && test -s testlies-fix.md
 testlies --all --max-mutants 5 --workers 1
+testlies --all --workers 1 --no-cache --no-flaky-guard --json | node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); if (r.counts.cached !== 0 || r.weak.length !== 2) process.exit(1)'
+testlies --all --workers 1 --json | node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); if (r.counts.cached === 0) process.exit(1)'
+
 expect_exit 1 testlies --all --min-honesty 100
 expect_exit 0 testlies --all --min-honesty 10
 expect_exit 2 testlies --runner mocha

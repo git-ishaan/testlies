@@ -13,17 +13,26 @@ testlies: 3 files, 17 mutants, vitest
     cart.test.ts › "cart calculates total"       related to 14 mutants, caught 0
     cart.test.ts › "cart checks free shipping"   related to 14 mutants, caught 0
 
+  Weak assertions (these tests can't catch a wrong value)
+    cart.test.ts › "cart calculates total"       only asserts on constants (like expect(true).toBe(true))
+    cart.test.ts › "cart checks free shipping"   no assertions
+
   Worst survivors
-    src/cart.ts:11   total = total + lineTotal(item.base, item.qty);     →  total = total - lineTotal(item.base, item.qty);   2 tests passed
-    src/cart.ts:13   return total;                                       →  return undefined;   2 tests passed
-    src/cart.ts:17   return cartTotal(items) > 100 && items.length > 0;  →  return undefined;   2 tests passed
+    src/cart.ts:11   total = total + lineTotal(item.base, item.qty);     →  total = total - lineTotal(item.base, item.qty);   2 tests passed (likely cause: weak assertions)
+    src/cart.ts:13   return total;                                       →  return undefined;   2 tests passed (likely cause: weak assertions)
+    src/cart.ts:17   return cartTotal(items) > 100 && items.length > 0;  →  return undefined;   2 tests passed (likely cause: weak assertions)
     and 4 more (--details)
 ```
 
 <sub>Real output on the test suite's fixture shop: two tests call the cart code but assert nothing about it.</sub>
 
+<p align="center">
+  <img src="docs/images/card.png" width="49%" alt="Share card: test honesty 59%, 2 decorative tests, 10 of 17 mutants caught">
+  <img src="docs/images/report.png" width="49%" alt="HTML report: decorative tests, weak assertions and survivors">
+</p>
+
 ```bash
-npm install -g github:git-ishaan/testlies    # Node 22.18+; `npx testlies` once it's on npm
+npm install -g testlies    # Node 22.18+; or run once with: npx testlies
 cd your-project && testlies
 ```
 
@@ -31,7 +40,10 @@ cd your-project && testlies
 
 - **Test honesty:** the share of deliberately broken versions of your code that at least one test caught. Coverage says code ran; honesty says a test would notice if it were wrong.
 - **Decorative tests:** tests that ran against 3 or more broken versions and caught none. Usually a missing assertion, an assertion on a mock, or `expect(x).toBeDefined()`.
-- **Survivors:** each break that got through, as the original line, the broken line, and the tests that passed anyway.
+- **Survivors:** each break that got through, as the original line, the broken line, and the tests that passed anyway, with the likely cause when one of those tests has weak assertions.
+- **Weak assertions:** tests that can't catch a wrong value at all, read from their source: no assertions, only snapshots, only `toBeDefined`/`toBeTruthy`, or only assertions about constants (`expect(true).toBe(true)`).
+- **No blame on flaky tests:** before mutating, the related tests run twice. A test that passes once and fails once is listed as flaky and left out of the score, so a random failure never counts as a catch.
+- **Fast re-runs:** results are cached per mutant, keyed by the mutated file, the mutation and the tests that ran. After you strengthen a test, only mutants those tests cover run again (`--no-cache` to re-run all).
 - **Only what you changed:** by default the lines changed since your default branch (committed or not), so it runs in seconds on a pull request.
 - **A loop back to your agent:** `--fix-prompt` writes a prompt listing every survivor, for Claude Code, Codex or any coding agent.
 
@@ -39,7 +51,7 @@ cd your-project && testlies
 
 - Runs on your machine, fully offline. No telemetry.
 - **Your working tree is never changed.** Mutants run in temporary copies, which are deleted afterwards. The tests check that `git status` is identical after every run.
-- Test runner caches are written inside those copies, not into your `node_modules`.
+- Test runner caches are written inside those copies, not into your `node_modules`. testlies' own result cache lives in `~/.cache/testlies` (`TESTLIES_CACHE` to move it) and holds only mutant results: statuses and test names, no code.
 - The fix prompt never contains values from your `.env` files.
 - The share card shows only your numbers: no repository name, paths or code.
 
