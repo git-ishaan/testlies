@@ -1,5 +1,5 @@
 {
-  "name": "testlies",
+  "name": "testlies-cli",
   "version": "0.1.0",
   "description": "Find out how many of your tests would still pass on broken code. Diff-scoped mutation testing for vitest and jest, with one honest score and a list of tests that check nothing.",
   "keywords": ["mutation testing", "test quality", "vitest", "jest", "coding agents", "ai tests", "ci"],

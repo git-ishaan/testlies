@@ -73,7 +73,7 @@ export function renderText(r: Report, opts: TextOptions): string {
     if (shown.length < r.survivors.length) lines.push(dim(`    and ${r.survivors.length - shown.length} more (--details)`));
   }
 
-  lines.push("", `  Next:  ${"npx testlies --fix-prompt".padEnd(28)}${dim("prompt for your coding agent")}`, `         ${"npx testlies --card".padEnd(28)}${dim("shareable score card")}`);
+  lines.push("", `  Next:  ${"npx testlies-cli --fix-prompt".padEnd(32)}${dim("prompt for your coding agent")}`, `         ${"npx testlies-cli --card".padEnd(32)}${dim("shareable score card")}`);
   return lines.join("\n");
 }
 
@@ -106,7 +106,7 @@ export function renderMarkdown(r: Report): string {
     if (r.survivors.length > 15) out.push(`| … | ${r.survivors.length - 15} more | | |`);
     out.push("");
   }
-  out.push("Run `npx testlies --fix-prompt` locally for a prompt your coding agent can use to strengthen these tests.");
+  out.push("Run `npx testlies-cli --fix-prompt` locally for a prompt your coding agent can use to strengthen these tests.");
   return out.join("\n");
 }
 const code = (s: string) => s.replace(/`/g, "'").replace(/\|/g, "\\|");
@@ -194,7 +194,7 @@ export function fixPrompt(r: Report, root: string): string {
     "Rules:",
     "- Add assertions that fail for each mutation listed. Check the actual values the code returns or the effects it has.",
     "- Do not change source code. Do not delete tests. Do not weaken existing assertions.",
-    "- When done, run `npx testlies` again; every item below should be caught.",
+    "- When done, run `npx testlies-cli` again; every item below should be caught.",
     "",
   ];
   if (r.decorative.length > 0) {

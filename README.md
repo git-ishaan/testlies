@@ -3,7 +3,7 @@
 **Find out how many of your tests would still pass on broken code.** testlies breaks small parts of the code you changed on purpose (mutation testing), runs the related vitest or jest tests, and gives you one honest number plus the tests that caught nothing.
 
 ```
-$ npx testlies --all
+$ testlies --all
 
 testlies: 3 files, 17 mutants, vitest
 
@@ -32,7 +32,7 @@ testlies: 3 files, 17 mutants, vitest
 </p>
 
 ```bash
-npm install -g testlies    # Node 22.18+; or run once with: npx testlies
+npm install -g testlies-cli    # installs the `testlies` command (Node 22.18+); or run once: npx testlies-cli
 cd your-project && testlies
 ```
 

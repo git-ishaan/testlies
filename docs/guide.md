@@ -3,7 +3,7 @@
 ## 1. Install and requirements
 
 - Node.js 22.18 or newer, git, and a project that uses vitest or jest with its dependencies installed.
-- `npm install -g testlies`, or run it once with `npx testlies`.
+- `npm install -g testlies-cli` (installs the `testlies` command), or run it once with `npx testlies-cli`. The npm package has the `-cli` suffix because npm treats `testlies` as too close to `testling`.
 
 ## 2. Quick start
 
@@ -83,7 +83,7 @@ Never mutated: type-level code (annotations, interfaces, type aliases), imports,
 **Other CI:**
 
 ```bash
-npx testlies --base origin/main --min-honesty 70 --markdown > testlies.md
+npx testlies-cli --base origin/main --min-honesty 70 --markdown > testlies.md
 ```
 
 **With a coding agent:** after it writes tests, run `testlies --fix-prompt` and give it `testlies-fix.md`. The prompt tells it to add assertions that fail for each survivor, never to change source code or delete tests, and to run testlies again.

@@ -56,7 +56,7 @@ describe("terminal output", () => {
     assert.match(text, /1 invalid \(didn't load\), not scored/);
     assert.match(text, /Decorative tests \(ran, passed on broken code, caught nothing\)\n {4}cart\.test\.ts › "cart calculates total" {3}related to 3 mutants, caught 0/);
     assert.match(text, /Worst survivors\n {4}src\/price\.ts:2 {3}if \(qty > 10\) {2}-> {2}if \(qty >= 10\) {3}2 tests passed/);
-    assert.match(text, /Next: {2}npx testlies --fix-prompt/);
+    assert.match(text, /Next: {2}npx testlies-cli --fix-prompt/);
   });
 
   it("uses block characters and color outside plain mode", () => {
